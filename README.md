@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+﻿# Clarity
 
-## Getting Started
+A personal finance dashboard for expenses in INR. The dashboard includes manual entries, document and handwritten-photo review, monthly analytics, a summary, and loan estimates. Transaction data currently lives in browser memory and resets on refresh.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000/dashboard`. On Windows PowerShell, use `npm.cmd` if script execution is disabled.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Enable AI
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Create `.env.local` in the project root:
 
-## Learn More
+```text
+OPENAI_API_KEY=your_key_here
+```
 
-To learn more about Next.js, take a look at the following resources:
+Restart the development server. `OPENAI_MODEL` is optional; the default is `gpt-4.1`. Never use a `NEXT_PUBLIC_` prefix for the key. `.env.local` is ignored by Git.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The Summary section shows calculated spending insights without a key. After configuration, **Generate AI insights** sends the selected month and previous month's recorded transactions to the OpenAI Responses API. Selecting a real PDF, CSV, XLS, XLSX, JPG, PNG, or WebP file sends that file for AI extraction. Entries are returned as editable drafts and affect totals only after confirmation. The **Try a sample instead** control remains a local demo.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The app has no authentication or database. Before publishing with an API key, add access control and durable storage. Otherwise, anyone who can reach the API routes could use the key through the app, and saved expenses will disappear when the page reloads.
 
-## Deploy on Vercel
+## Verify
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm test
+npm run build
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+API implementation follows the official [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create), [image input](https://developers.openai.com/api/docs/guides/images-vision), [file input](https://developers.openai.com/api/docs/guides/file-inputs), and [structured output](https://developers.openai.com/api/docs/guides/structured-outputs) documentation.

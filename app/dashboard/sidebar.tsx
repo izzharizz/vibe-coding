@@ -8,6 +8,7 @@ const sections: { id: string; title: string; icon: IconName; nested?: boolean }[
   { id: "loans", title: "Loans & EMIs", icon: "loan", nested: true },
   { id: "transactions", title: "Transactions", icon: "transactions" },
   { id: "monthly-review", title: "Monthly review", icon: "chart" },
+  { id: "summary", title: "Summary", icon: "document" },
 ];
 export default function Sidebar() {
   const [active, setActive] = useState("overview");
@@ -20,7 +21,7 @@ export default function Sidebar() {
         const element = document.getElementById(section.id);
         if (element && element.getBoundingClientRect().top <= Math.min(window.innerHeight * .35, 220)) current = section.id;
       }
-      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) current = "monthly-review";
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) current = "summary";
       setActive(current);
     };
     const queue = () => { if (!frame) frame = requestAnimationFrame(update); };
