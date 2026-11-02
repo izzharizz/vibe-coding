@@ -367,10 +367,13 @@
 .summary-item > span { flex-shrink:0; color:#9bc0ae; font-size:11px; padding-top:2px; }
 .summary-item strong { font-size:13px; line-height:1.5; font-weight:500; display:block; }
 .summary-item p { font-size:11px; line-height:1.7; color:#91adb7; margin:7px 0 0; }
-.summary-ai-action { display:flex; align-items:center; justify-content:space-between; gap:22px; border-top:1px solid #ffffff15; padding-top:23px; margin-top:12px; }
+.summary-ai-action { display:flex; align-items:center; justify-content:space-between; gap:22px; flex-wrap:wrap; border-top:1px solid #ffffff15; padding-top:23px; margin-top:12px; }
+.summary-ai-action > div { flex:1 1 420px; min-width:0; }
+.summary-ai-action .summary-ai-button-row { flex:0 0 100%; display:flex; justify-content:flex-end; }
 .summary-ai-action strong { font-size:13px; font-weight:500; }
 .summary-ai-action p { font-size:11px; line-height:1.7; color:#9eb5bd; margin:7px 0 0; max-width:650px; }
-.summary-ai-action button { flex-shrink:0; }
+.summary-ai-action button { display:inline-flex; flex:0 0 auto; min-width:170px; min-height:40px; flex-shrink:0; }
 .summary-ai-action button:disabled { opacity:.6; }
 @media(max-width:850px) { .summary-columns { gap:25px; } }
 @media(max-width:600px) { .summary-lead { padding:20px; align-items:flex-start; } .summary-lead h3 { font-size:21px; } .summary-symbol { width:34px; height:34px; font-size:20px; } .summary-columns { grid-template-columns:1fr; gap:22px; } .summary-ai-action { align-items:flex-start; flex-direction:column; } .summary-ai-action button { width:100%; } }
+.saved-files{margin:24px 0;border-top:1px solid #e3e8e2;padding-top:20px}.saved-files summary{font-weight:600;cursor:pointer}.saved-files summary span{color:#768579;margin-left:8px}.saved-files>p{font-size:12px;color:#758078;margin-top:12px}.saved-files ul{list-style:none;padding:0}.saved-files li{display:flex;align-items:center;gap:18px;padding:14px 0;border-bottom:1px solid #edf0eb}.saved-files li>div{flex:1;min-width:0}.saved-files strong{display:block;overflow-wrap:anywhere;font-size:13px}.saved-files small{display:block;font-size:11px;color:#748075;margin-top:5px}

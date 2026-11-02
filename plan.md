@@ -1,8 +1,19 @@
 # Personal finance tracker — interview draft
 
-Updated: 2026-10-31
+Updated: 2026-11-02
 
-Status: Requirements interview in progress. This records confirmed decisions, recommendations, and open questions; it is not a final implementation plan. No application code or scaffolding has been requested.
+Status: Implementation is now authorized and underway. The original interview notes below are retained as history; later requests and the backend decisions here supersede them.
+
+## Implemented backend decisions
+
+- Keep Next.js 16 and React; use Neon as the backend on the supplied project's production branch.
+- Persist each user's expenses and loan plans in Postgres. New accounts start empty; demo transactions are no longer loaded into the dashboard.
+- Use Neon Auth for email/password accounts and sessions. Scope every backend read, update and delete to the authenticated user.
+- Store uploaded documents and handwritten images in private Neon Object Storage. Preserve originals when AI is unavailable; downloads require ownership and a short-lived signed URL.
+- Run the finance API on Neon Functions using Drizzle and a reusable node-postgres pool. Verify the server origin secret and the user's signed JWT before database or storage access.
+- AI Gateway was blocked by Neon's Free plan. The owner explicitly chose to continue without it, then selected a direct Gemini API key. Gemini powers summaries and reviewable extraction drafts; calculated summaries still work without a key.
+- Keep server credentials in ignored `.env.local`. Database migrations are versioned and tested on a temporary branch before production.
+- Acceptance: production build, account/session flows, expense and loan persistence, file upload/download/deletion, and cross-account access checks. Direct Gemini summaries and CSV/XLSX/image extraction are now verified with synthetic data. Email delivery requires separate verification.
 
 ## Goal and confirmed decisions
 

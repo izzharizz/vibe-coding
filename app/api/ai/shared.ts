@@ -1,50 +1,57 @@
-const ENDPOINT = "https://api.openai.com/v1/responses";
+export type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
+const DEFAULT_MODEL = "gemini-3.8-flash";
 
-export function configured() {
-  return Boolean(process.env.OPENAI_API_KEY?.trim());
+function apiKey() { return process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim(); }
+export function configured() { return Boolean(apiKey()); }
+export function modelName() { return process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL; }
+
+export class AiError extends Error {
+  status: number;
+  constructor(message: string, status = 502) { super(message); this.name = "AiError"; this.status = status; }
 }
 
-export async function structuredResponse(input: unknown, instructions: string, name: string, schema: object) {
-  const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) throw new Error("AI is not configured. Add OPENAI_API_KEY to .env.local and restart the server.");
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
+export async function structuredResponse(parts: GeminiPart[], instructions: string, name: string, schema: object) {
+  const key = apiKey();
+  if (!key) throw new AiError("AI is not configured. Add GEMINI_API_KEY to .env.local and restart the server.", 503);
+  const model = modelName();
+  if (!/^gemini-[a-zA-Z0-9.-]+$/.test(model)) throw new AiError("Invalid GEMINI_MODEL setting.", 503);
   try {
-    const response = await fetch(ENDPOINT, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-4.1",
-        store: false,
-        instructions,
-        input,
-        text: { format: { type: "json_schema", name, strict: true, schema } },
+        systemInstruction: { parts: [{ text: instructions }] },
+        contents: [{ role: "user", parts }],
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: { ...schema, title: name }, maxOutputTokens: 8192 },
       }),
-      signal: controller.signal,
+      signal: AbortSignal.timeout(60000),
       cache: "no-store",
     });
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) throw new Error("The AI key was rejected. Check OPENAI_API_KEY.");
-      if (response.status === 429) throw new Error("The AI service is busy or its usage limit was reached. Try again later.");
-      throw new Error(`AI request failed (${response.status}). Try again later.`);
+      // Never relay raw provider messages, files or keys to the client.
+      const body = await response.json().catch(() => ({})) as { error?: { details?: { reason?: string }[] } };
+      const invalidKey = body.error?.details?.some(detail => ["API_KEY_INVALID", "API_KEY_EXPIRED"].includes(detail.reason || ""));
+      if (invalidKey || response.status === 401 || response.status === 403) throw new AiError("Gemini rejected the API key. Check GEMINI_API_KEY and its API restrictions.", 503);
+      if (response.status === 429) throw new AiError("Gemini's quota or rate limit was reached. Check your Gemini billing/quota or try again later.", 429);
+      if (response.status === 404) throw new AiError("The configured Gemini model is unavailable. Check GEMINI_MODEL.", 503);
+      if (response.status === 400) throw new AiError("Gemini could not read this request. Check the file format and model support.", 400);
+      throw new AiError(`Gemini request failed (${response.status}). Try again later.`);
     }
-    const body = await response.json() as { status?: string; output?: { type?: string; content?: { type?: string; text?: string; refusal?: string }[] }[] };
-    if (body.status && body.status !== "completed") throw new Error("The AI response was incomplete. Try again.");
-    const content = body.output?.flatMap(item => item.content || []) || [];
-    if (content.some(item => item.type === "refusal" || item.refusal)) throw new Error("The AI could not process this request.");
-    const text = content.filter(item => item.type === "output_text").map(item => item.text || "").join("");
-    if (!text) throw new Error("The AI returned no usable response. Try again.");
-    return JSON.parse(text) as unknown;
+    const body = await response.json() as { promptFeedback?: { blockReason?: string }; candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+    const candidate = body.candidates?.[0];
+    if (body.promptFeedback?.blockReason || ["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"].includes(candidate?.finishReason || "")) throw new AiError("Gemini could not process this request. Try another file or description.", 422);
+    if (!candidate || candidate.finishReason !== "STOP") throw new AiError("Gemini returned an incomplete response. Try a smaller file or fewer transactions.");
+    const text = candidate.content?.parts?.filter(part => !part.thought).map(part => part.text || "").join("");
+    if (!text) throw new AiError("Gemini returned no usable response. Try again.");
+    try { return JSON.parse(text) as unknown; }
+    catch { throw new AiError("Gemini returned invalid structured data. Please try again."); }
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") throw new Error("The AI request timed out. Try again with a smaller file.");
-    throw error;
-  } finally {
-    clearTimeout(timer);
+    if (error instanceof AiError) throw error;
+    if (error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name)) throw new AiError("Gemini took too long to respond. Try again with a smaller file.", 504);
+    throw new AiError("Cannot reach Gemini. Please try again.");
   }
 }
 
 export function errorResponse(error: unknown) {
-  const message = error instanceof Error ? error.message : "AI request failed.";
-  const status = message.startsWith("AI is not configured") ? 503 : message.includes("too large") ? 413 : 502;
-  return Response.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
+  return Response.json({ error: error instanceof AiError ? error.message : "AI returned invalid data. Please try again." }, { status: error instanceof AiError ? error.status : 502, headers: { "Cache-Control": "no-store" } });
 }
