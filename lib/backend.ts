@@ -1,10 +1,10 @@
-import { auth } from "./auth/server";
+import { getAuth } from "./auth/server";
 
 export async function backendRequest(path: string, init: RequestInit = {}) {
-  const { data: session } = await auth.getSession();
+  const { data: session } = await getAuth().getSession();
   if (!session?.user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   // @neon/auth 0.8.2 exposes /token at runtime but its generated type is unknown.
-  const getToken = auth.token as () => Promise<{ data: { token: string } | null; error?: unknown }>;
+  const getToken = getAuth().token as () => Promise<{ data: { token: string } | null; error?: unknown }>;
   const { data, error } = await getToken();
   if (error || !data?.token) return Response.json({ error: "Session expired. Sign in again." }, { status: 401 });
   const base = process.env.NEON_FUNCTION_HELLO_BASE_URL;

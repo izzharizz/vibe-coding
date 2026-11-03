@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { expenseDate, localDate } from "@/lib/expense-date";
 import Sidebar from "./sidebar";
 import Icon, { type IconName } from "./ui-icon";
 import "./dashboard.css";
@@ -12,12 +13,12 @@ import { api } from "@/lib/client-api";
 import UploadHistory from "./upload-history";
 
 type Draft = Omit<Entry, "id" | "amount"> & { amount: string; key: number };
-const blank = (): Draft => ({ key: 1, description: "", amount: "", date: new Date().toLocaleDateString("en-CA"), category: "Daily Expenses", source: "Typed" });
-const valid = (d: Draft) => d.description.trim().length > 0 && Number.isFinite(Number(d.amount)) && Number(d.amount) >= 0.01 && Number(d.amount) <= 999999999 && /^\d+(\.\d{1,2})?$/.test(d.amount) && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && !Number.isNaN(Date.parse(d.date));
+const blank = (): Draft => ({ key: 1, description: "", amount: "", date: localDate(), category: "Daily Expenses", source: "Typed" });
+const valid = (d: Draft) => d.description.trim().length > 0 && Number.isFinite(Number(d.amount)) && Number(d.amount) >= 0.01 && Number(d.amount) <= 999999999 && /^\d+(\.\d{1,2})?$/.test(d.amount) && expenseDate(d.date) === d.date && !!d.date;
 
 export default function Dashboard() {
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [month, setMonth] = useState(() => new Date().toLocaleDateString("en-CA").slice(0,7));
+  const [month, setMonth] = useState(() => localDate().slice(0,7));
   const [method, setMethod] = useState(0);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [manual, setManual] = useState<Draft>(blank);
@@ -135,7 +136,7 @@ export default function Dashboard() {
     const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"}));const a=document.createElement("a");a.href=url;a.download=`clarity-${month}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice(`Exported ${visible.length} visible entries.`);
   }
   function updateDraft(key: number, field: keyof Draft, value: string) {setDrafts(old=>old.map(d=>d.key===key?{...d,[field]:value}:d));}
-  const fields = (d: Draft, update: (field: keyof Draft,value: string)=>void) => <><label>Description<input required maxLength={120} value={d.description} placeholder="e.g. Groceries for the week" onChange={e=>update("description",e.target.value)}/></label><label>Amount (₹)<input required type="number" min="0.01" max="999999999" step="0.01" value={d.amount} placeholder="0.00" onChange={e=>update("amount",e.target.value)}/></label><label>Date<input required type="date" value={d.date} onChange={e=>update("date",e.target.value)}/></label><label>Category<select value={d.category} onChange={e=>update("category",e.target.value)}>{categories.map(c=><option key={c} value={c}>{categoryLabel(c)}</option>)}</select></label></>;
+  const fields = (d: Draft, update: (field: keyof Draft,value: string)=>void) => <><label>Description<input required maxLength={120} value={d.description} placeholder="e.g. Groceries for the week" onChange={e=>update("description",e.target.value)}/></label><label>Amount (₹)<input required type="number" min="0.01" max="999999999" step="0.01" value={d.amount} placeholder="0.00" onChange={e=>update("amount",e.target.value)}/></label><label>Date{!d.date && <small role="status">Date not found - enter it below</small>}<input required type="date" value={d.date} onChange={e=>update("date",e.target.value)}/></label><label>Category<select value={d.category} onChange={e=>update("category",e.target.value)}>{categories.map(c=><option key={c} value={c}>{categoryLabel(c)}</option>)}</select></label></>;
   if (loading || loadError) return <div className="dash"><Sidebar/><main className="dash-main"><h1>Your personal space</h1><p role="status">{loadError || "Loading your saved expenses…"}</p>{loadError && <button className="dash-primary" onClick={()=>window.location.reload()}>Retry</button>}</main></div>;
   return <div className="dash" aria-busy={saving}>
     <a className="skip-link" href="#dashboard-main">Skip to dashboard</a>

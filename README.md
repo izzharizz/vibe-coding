@@ -32,6 +32,16 @@ Neon hosts the backend. The Next.js frontend still needs its own deployment host
 
 ## Enable AI
 
+### Netlify deployment configuration
+
+In Netlify's environment-variable settings, configure `NEON_AUTH_COOKIE_SECRET` (not `AUTH_SECRET`) with a stable random secret of at least 32 characters. The existing value in your local `.env.local` can be copied securely; do not commit it. Include the **Functions** scope for runtime and **Builds** scope if scopes are selectable, and apply it to each deployment context you use. Redeploy after saving environment changes.
+
+Also configure `NEON_AUTH_BASE_URL`, `NEON_FUNCTION_HELLO_BASE_URL`, `ORIGIN_SECRET` (matching the deployed Neon Function), and `GEMINI_API_KEY`. Register the frontend's production origin in Neon Auth's trusted domains. Local `.env.local` values are not automatically uploaded to Netlify. See [Netlify environment scopes](https://docs.netlify.com/build/environment-variables/overview/).
+
+Auth initializes on the first request, so collecting route metadata during a build does not require the cookie secret. Missing runtime settings still cause authentication to fail; no placeholder secret or authentication bypass is used.
+
+Upload dates such as `21/OCT`, `5/JAN`, and `21/10` use the current calendar year in `Asia/Kolkata` when no year is supplied in the document. Explicit years and years in applicable document headings take precedence. Missing days/months and impossible dates remain blank for review.
+
 Add the following to the existing `.env.local` without replacing its Neon settings:
 
 ```text

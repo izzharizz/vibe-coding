@@ -1,8 +1,8 @@
 import { backendRequest } from "@/lib/backend";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 
 async function handle(request: Request, context: { params: Promise<{ path: string[] }> }) {
-  const { data: session } = await auth.getSession();
+  const { data: session } = await getAuth().getSession();
   if (!session?.user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!["GET","HEAD"].includes(request.method)) {
     const origin = request.headers.get("origin");

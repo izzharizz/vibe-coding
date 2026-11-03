@@ -57,3 +57,9 @@ test("CSV is passed as document text; empty and excessive text are rejected",()=
 test("XLS and XLSX are converted to readable rows instead of unsupported binary inputs",()=>{
   for(const bookType of ["xls","xlsx"]){const book=utils.book_new();utils.book_append_sheet(book,utils.aoa_to_sheet([["Date","Description","Amount"],["2026-11-02","Groceries",123.45]]),"Expenses");const bytes=write(book,{type:"buffer",bookType});const part=filePart(bytes,bookType);assert.match(part.text,/Groceries,123.45/);assert.match(part.text,/Sheet: Expenses/);}
 });
+test("Excel date cells retain an explicit calendar date for extraction",()=>{
+  const book=utils.book_new();
+  utils.book_append_sheet(book,utils.aoa_to_sheet([["Date","Amount"],[new Date(2026,10,3),100]]),"Expenses");
+  const part=filePart(write(book,{type:"buffer",bookType:"xlsx"}),"xlsx");
+  assert.match(part.text,/2026-11-03/);
+});

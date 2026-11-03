@@ -8,7 +8,7 @@ export function filePart(bytes: Buffer, extension: string): GeminiPart {
   if (extension === "csv") text = bytes.toString("utf8");
   else if (["xls","xlsx"].includes(extension)) {
     let workbook;
-    try { workbook = read(bytes, { type: "buffer", sheetRows: 2001, cellFormula: false, cellHTML: false }); }
+    try { workbook = read(bytes, { type: "buffer", sheetRows: 2001, cellDates: true, dateNF: "yyyy-mm-dd", cellFormula: false, cellHTML: false }); }
     catch { throw new Error("This spreadsheet could not be read. Export it as CSV or PDF and try again."); }
     if (workbook.SheetNames.length > 10) throw new Error("Use a spreadsheet with at most 10 sheets, or export the relevant sheet as CSV.");
     const sheets = workbook.SheetNames.map(name => {

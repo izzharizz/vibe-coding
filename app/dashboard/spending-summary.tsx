@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { compareTotals, money, monthlyTotal, shiftMonth, type Entry, type Category } from "./finance";
 
 type Insight = { finding: string; evidence: string };
@@ -34,6 +34,7 @@ function localSummary(entries: Entry[], month: string): AiSummary {
 }
 
 export default function SpendingSummary({ entries, month }: { entries: Entry[]; month: string }) {
+  const attempted = useRef("");
   const [configured, setConfigured] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -43,22 +44,29 @@ export default function SpendingSummary({ entries, month }: { entries: Entry[]; 
   const ai = generated?.signature === signature ? generated.data : null;
   const summary = ai || local;
   useEffect(() => { fetch("/api/ai/status", { cache: "no-store" }).then(response => response.json()).then(data => setConfigured(Boolean(data.configured))).catch(() => setConfigured(false)); }, []);
-  async function generate() {
+  const generate = useCallback(async () => {
+    attempted.current = signature;
     setLoading(true); setError("");
     try {
-      const response = await fetch("/api/ai/summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ month, entries: JSON.parse(signature).entries }) });
+      const response = await fetch("/api/ai/summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ month }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Could not generate suggestions.");
       if (typeof body.headline !== "string" || typeof body.comparison !== "string" || !Array.isArray(body.observations) || !Array.isArray(body.suggestions)) throw new Error("The AI returned an unexpected result.");
       setGenerated({ signature, data: body });
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not generate suggestions."); }
     finally { setLoading(false); }
-  }
+  }, [month, signature]);
+  const hasEntries = entries.some(entry => entry.date.startsWith(month));
+  useEffect(() => {
+    if (!configured || !hasEntries || loading || attempted.current === signature) return;
+    const timer = setTimeout(() => { attempted.current = signature; void generate(); }, 500);
+    return () => clearTimeout(timer);
+  }, [configured, hasEntries, loading, signature, generate]);
   return <section className="dash-panel spending-summary" id="summary">
     <div className="dash-panel-heading"><div><p className="dash-eyebrow">MONTHLY REVIEW / SUMMARY</p><h2>Summary & next steps</h2><p>{label(month)} · compared with {label(shiftMonth(month, -1))}</p></div><span className="dash-tag">{ai ? "AI GENERATED" : "CALCULATED FROM YOUR ENTRIES"}</span></div>
     <div className="summary-lead"><div><small>MONTH AT A GLANCE</small><h3>{summary.headline}</h3><p>{summary.comparison}</p></div><div className="summary-symbol" aria-hidden="true">↗</div></div>
     <div className="summary-columns"><div><h3>Where money went</h3><p className="summary-caption">A closer look at expenses worth checking.</p>{summary.observations.length ? summary.observations.slice(0, 4).map((item, index) => <article key={index} className="summary-item"><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.finding}</strong><p>{item.evidence}</p></div></article>) : <p className="summary-caption">There is not enough data to identify a pattern.</p>}</div><div><h3>What to do next</h3><p className="summary-caption">Ideas to review, based on recorded spending.</p>{summary.suggestions.slice(0, 4).map((item, index) => <article key={index} className="summary-item"><span>→</span><div><strong>{item.action}</strong><p>{item.why}</p></div></article>)}</div></div>
-    <div className="summary-ai-action"><div><strong>Ask AI for a closer read</strong><p>{configured ? "Send the selected month and previous month's recorded expenses to Gemini for a written comparison and saving ideas." : "Gemini suggestions are not available yet. Your calculated summary is still shown above."}</p></div><div className="summary-ai-button-row"><button className="dash-primary" onClick={generate} disabled={!configured || loading}>{loading ? "Analysing…" : ai ? "Refresh AI insights" : "Generate AI insights"}</button></div></div>
+    <div className="summary-ai-action"><div><strong>Ask AI for a closer read</strong><p>{configured ? "AI reviews generate automatically for the selected month and refresh when its saved expenses change." : "AI availability could not be confirmed. You can retry generation; your calculated summary remains available."}</p></div><div className="summary-ai-button-row"><button className="dash-primary" onClick={generate} disabled={loading || !hasEntries}>{loading ? "Analysing…" : error ? "Retry AI review" : ai ? "Refresh AI insights" : "Generate AI insights"}</button></div></div>
     {error && <p className="dash-error" role="alert">{error}</p>}
     <p className="review-footnote">Suggestions are possibilities to review, not automatic changes. Totals use all recorded entries and update when you edit or remove an expense.</p>
   </section>;
